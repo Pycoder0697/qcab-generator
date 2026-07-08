@@ -1,0 +1,401 @@
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>QCAB Generator</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<style>
+  :root {
+    --bg: #f4f5f7;
+    --card: #ffffff;
+    --ink: #1f2430;
+    --muted: #6b7280;
+    --line: #e3e6ea;
+    --accent: #2c5f8a;
+    --accent-ink: #ffffff;
+    --danger: #b23b3b;
+    --chip: #eef2f6;
+    --shadow: 0 1px 3px rgba(0,0,0,.06), 0 8px 24px rgba(0,0,0,.05);
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    background: var(--bg);
+    color: var(--ink);
+    line-height: 1.5;
+  }
+  .wrap { max-width: 900px; margin: 0 auto; padding: 32px 20px 80px; }
+  header h1 { margin: 0 0 4px; font-size: 24px; letter-spacing: -.01em; }
+  header p { margin: 0 0 24px; color: var(--muted); font-size: 14px; }
+  header p b { color: var(--ink); }
+
+  .card {
+    background: var(--card);
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    box-shadow: var(--shadow);
+    padding: 20px;
+    margin-bottom: 20px;
+  }
+  .card h2 { margin: 0 0 14px; font-size: 15px; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); }
+
+  label { display: block; font-size: 12px; font-weight: 600; color: var(--muted); margin: 0 0 4px; }
+  textarea, input, select {
+    width: 100%;
+    font: inherit;
+    color: var(--ink);
+    background: #fff;
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    padding: 9px 11px;
+  }
+  textarea { resize: vertical; min-height: 64px; }
+  textarea:focus, input:focus, select:focus { outline: 2px solid var(--accent); outline-offset: -1px; border-color: var(--accent); }
+
+  .row { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin-top: 12px; }
+  .row .field { min-width: 0; }
+  @media (max-width: 560px) { .row { grid-template-columns: repeat(2, 1fr); } }
+
+  .actions { display: flex; gap: 10px; margin-top: 14px; flex-wrap: wrap; align-items: center; }
+  button {
+    font: inherit; font-weight: 600; cursor: pointer;
+    border: 1px solid transparent; border-radius: 8px; padding: 9px 16px;
+  }
+  .btn-primary { background: var(--accent); color: var(--accent-ink); }
+  .btn-primary:hover { filter: brightness(1.07); }
+  .btn-ghost { background: #fff; border-color: var(--line); color: var(--ink); }
+  .btn-ghost:hover { background: var(--chip); }
+  .btn-primary:disabled { opacity: .45; cursor: not-allowed; filter: none; }
+  .link { background: none; border: none; color: var(--accent); padding: 0; font-size: 13px; text-decoration: underline; }
+
+  .counters { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 14px; }
+  .chip {
+    background: var(--chip); border-radius: 999px; padding: 5px 12px;
+    font-size: 13px; font-weight: 600; color: var(--ink);
+  }
+  .chip span { color: var(--muted); font-weight: 500; }
+
+  ol.qlist { list-style: none; margin: 0; padding: 0; }
+  ol.qlist li {
+    display: flex; gap: 12px; align-items: flex-start;
+    padding: 12px 0; border-top: 1px solid var(--line);
+  }
+  ol.qlist li:first-child { border-top: none; }
+  ol.qlist input[type=checkbox] { width: 18px; height: 18px; margin-top: 2px; flex: none; }
+  .q-body { flex: 1; min-width: 0; }
+  .q-text { font-size: 14px; }
+  .q-meta { font-size: 12px; color: var(--muted); margin-top: 3px; }
+  .q-meta b { color: var(--accent); font-weight: 600; }
+  .remove { background: none; border: none; color: var(--danger); cursor: pointer; font-size: 18px; line-height: 1; padding: 2px 6px; flex: none; }
+  .empty { color: var(--muted); font-size: 14px; padding: 6px 0; }
+
+  .bulk { display: none; margin-top: 12px; }
+  .bulk.show { display: block; }
+  .hint { font-size: 12px; color: var(--muted); margin: 6px 0 0; }
+  .hint code { background: var(--chip); padding: 1px 5px; border-radius: 4px; }
+
+  footer { text-align: center; color: var(--muted); font-size: 12px; margin-top: 28px; }
+</style>
+
+<div class="wrap">
+  <header>
+    <h1>QCAB Generator</h1>
+    <p>Type or paste your questions, then generate a <b>Question-cum-Answer Booklet</b> — a question list followed by blank answer pages laid out to the exact UPSC Mains specification.</p>
+  </header>
+
+  <!-- ADD QUESTION -->
+  <section class="card">
+    <h2>Add a question</h2>
+    <div>
+      <label for="qtext">Question</label>
+      <textarea id="qtext" placeholder="e.g. Examine the role of the Governor in the federal structure of India."></textarea>
+    </div>
+    <div class="row">
+      <div class="field">
+        <label for="qmarks">Marks</label>
+        <select id="qmarks">
+          <option value="10">10</option>
+          <option value="15" selected>15</option>
+          <option value="20">20</option>
+        </select>
+      </div>
+      <div class="field">
+        <label for="qyear">Year <span style="font-weight:400">(opt)</span></label>
+        <input id="qyear" inputmode="numeric" placeholder="2024" />
+      </div>
+      <div class="field">
+        <label for="qpaper">Paper <span style="font-weight:400">(opt)</span></label>
+        <select id="qpaper">
+          <option value="">—</option>
+          <option>GS 1</option><option>GS 2</option><option>GS 3</option><option>GS 4</option>
+          <option>PSIR 1</option><option>PSIR 2</option><option>Essay</option>
+        </select>
+      </div>
+      <div class="field">
+        <label for="qno">Q. No <span style="font-weight:400">(opt)</span></label>
+        <input id="qno" inputmode="numeric" placeholder="8" />
+      </div>
+    </div>
+    <div class="actions">
+      <button class="btn-primary" id="addBtn">Add question</button>
+      <button class="link" id="bulkToggle">or paste many at once</button>
+    </div>
+
+    <div class="bulk" id="bulkBox">
+      <label for="bulkText">Bulk paste — one question per line</label>
+      <textarea id="bulkText" style="min-height:120px" placeholder="Discuss the evolving equations in India–US relations. | 15 | 2024 | GS 2 | 12&#10;What is judicial review? | 10 | 2023 | GS 2"></textarea>
+      <p class="hint">Format per line: <code>question | marks | year | paper | q.no</code>. Only the question is required; separate fields with <code>|</code>. Marks defaults to 15.</p>
+      <div class="actions">
+        <button class="btn-ghost" id="bulkAdd">Add all</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- SELECTED QUESTIONS -->
+  <section class="card">
+    <h2>Your questions</h2>
+    <div class="counters" id="counters"></div>
+    <ol class="qlist" id="qlist"></ol>
+    <div class="actions" id="listActions" style="display:none">
+      <button class="btn-ghost" id="clearBtn">Clear all</button>
+    </div>
+  </section>
+
+  <div class="actions">
+    <button class="btn-primary" id="genBtn" disabled>Generate QCAB PDF</button>
+  </div>
+
+  <footer>Runs entirely in your browser · nothing is uploaded · powered by jsPDF</footer>
+</div>
+
+<script>
+"use strict";
+
+/* ---------- state ---------- */
+let questions = []; // {text, marks, year, paper, qno, selected}
+let uid = 0;
+
+const $ = (id) => document.getElementById(id);
+
+/* ---------- add / bulk ---------- */
+function addQuestion(text, marks, year, paper, qno) {
+  text = (text || "").trim();
+  if (!text) return false;
+  marks = parseInt(marks, 10);
+  if (![10, 15, 20].includes(marks)) marks = 15;
+  questions.push({
+    id: ++uid,
+    text,
+    marks,
+    year: (year || "").toString().trim(),
+    paper: (paper || "").toString().trim(),
+    qno: (qno || "").toString().trim(),
+    selected: true,
+  });
+  return true;
+}
+
+$("addBtn").addEventListener("click", () => {
+  const ok = addQuestion($("qtext").value, $("qmarks").value, $("qyear").value, $("qpaper").value, $("qno").value);
+  if (!ok) { $("qtext").focus(); return; }
+  $("qtext").value = ""; $("qyear").value = ""; $("qno").value = "";
+  render();
+  $("qtext").focus();
+});
+
+$("bulkToggle").addEventListener("click", () => $("bulkBox").classList.toggle("show"));
+
+$("bulkAdd").addEventListener("click", () => {
+  const lines = $("bulkText").value.split("\n");
+  let n = 0;
+  lines.forEach((ln) => {
+    if (!ln.trim()) return;
+    const [text, marks, year, paper, qno] = ln.split("|").map((s) => (s || "").trim());
+    if (addQuestion(text, marks, year, paper, qno)) n++;
+  });
+  if (n) { $("bulkText").value = ""; $("bulkBox").classList.remove("show"); render(); }
+});
+
+$("clearBtn").addEventListener("click", () => {
+  if (questions.length && confirm("Remove all questions?")) { questions = []; render(); }
+});
+
+/* Enter in the question box (Ctrl/Cmd+Enter) adds it */
+$("qtext").addEventListener("keydown", (e) => {
+  if ((e.metaKey || e.ctrlKey) && e.key === "Enter") $("addBtn").click();
+});
+
+/* ---------- render ---------- */
+function paperCompact(paper) { return paper.replace(/\s+/g, "").toUpperCase(); } // "GS 2" -> "GS2"
+
+function questionId(q) {
+  const parts = [];
+  parts.push(paperCompact(q.paper) || "QCAB");
+  if (q.year) parts.push(q.year);
+  if (q.qno) parts.push("Q" + String(q.qno).padStart(2, "0"));
+  return parts.join("_");
+}
+
+function metaLabel(q) {
+  const bits = [q.marks + " M"];
+  if (q.year) bits.push(q.year);
+  if (q.paper) bits.unshift(q.paper);
+  return bits.join(" · ");
+}
+
+function render() {
+  const list = $("qlist");
+  list.innerHTML = "";
+
+  if (!questions.length) {
+    list.innerHTML = '<li class="empty">No questions yet — add one above to get started.</li>';
+    $("listActions").style.display = "none";
+  } else {
+    $("listActions").style.display = "flex";
+    questions.forEach((q) => {
+      const li = document.createElement("li");
+
+      const cb = document.createElement("input");
+      cb.type = "checkbox";
+      cb.checked = q.selected;
+      cb.addEventListener("change", () => { q.selected = cb.checked; updateCounters(); syncGenBtn(); });
+
+      const body = document.createElement("div");
+      body.className = "q-body";
+      const t = document.createElement("div");
+      t.className = "q-text";
+      t.textContent = q.text;
+      const m = document.createElement("div");
+      m.className = "q-meta";
+      m.innerHTML = "<b>" + metaLabel(q) + "</b> · " + Math.ceil(q.marks / 6) + " answer page(s)";
+      body.appendChild(t); body.appendChild(m);
+
+      const rm = document.createElement("button");
+      rm.className = "remove";
+      rm.title = "Remove";
+      rm.innerHTML = "&times;";
+      rm.addEventListener("click", () => { questions = questions.filter((x) => x.id !== q.id); render(); });
+
+      li.appendChild(cb); li.appendChild(body); li.appendChild(rm);
+      list.appendChild(li);
+    });
+  }
+  updateCounters();
+  syncGenBtn();
+}
+
+function selected() { return questions.filter((q) => q.selected); }
+
+function updateCounters() {
+  const sel = selected();
+  const totalMarks = sel.reduce((a, q) => a + q.marks, 0);
+  const c = { 10: 0, 15: 0, 20: 0 };
+  sel.forEach((q) => c[q.marks]++);
+  const el = $("counters");
+  el.innerHTML =
+    chip(sel.length, "selected") +
+    chip(totalMarks, "marks") +
+    chip(c[10], "× 10") +
+    chip(c[15], "× 15") +
+    chip(c[20], "× 20");
+}
+function chip(n, label) { return '<span class="chip">' + n + " <span>" + label + "</span></span>"; }
+
+function syncGenBtn() { $("genBtn").disabled = selected().length === 0; }
+
+/* ---------- PDF ---------- */
+$("genBtn").addEventListener("click", generatePDF);
+
+/* Page geometry (mm) — measured from the real UPSC QCAB specimen (A4 210x297) */
+const PG = {
+  W: 210, H: 297,
+  LEFT: 23,        // left margin line (candidate writes to its right; Q-no to its left)
+  RIGHT: 185,      // right margin line (25mm "do not write" gutter to its right)
+  LINE_TOP: 15,    // vertical margin lines run from here...
+  LINE_BOT: 285,   // ...to here
+  CONTENT_L: 27,   // question/answer text starts here
+  CONTENT_R: 181,  // ...and ends here
+  TOP: 22,         // baseline of the first line of the question
+  FOOT_Y: 291,     // footer baseline
+};
+
+function wordLimit(marks) { return marks === 10 ? 150 : 250; }
+
+function stampFooter(doc, leftCode) {
+  const n = doc.internal.getNumberOfPages();
+  doc.setFont("times", "normal").setFontSize(10).setTextColor(0);
+  if (leftCode) doc.text(leftCode, PG.LEFT - 15, PG.FOOT_Y);   // booklet code, bottom-left
+  doc.text(String(n), PG.W / 2, PG.FOOT_Y, { align: "center" }); // page number, centered
+}
+
+function generatePDF() {
+  const sel = selected();
+  if (!sel.length) return;
+
+  const { jsPDF } = window.jspdf;
+  const doc = new jsPDF({ unit: "mm", format: "a4" });
+  const W = PG.W, H = PG.H, MT = 22;
+  const textW = W - 46; // 23mm margins each side to match the writing column
+
+  /* ----- INDEX / QUESTION LIST PAGE ----- */
+  doc.setFont("times", "bold").setFontSize(15);
+  doc.text("Question-cum-Answer Booklet", W / 2, MT, { align: "center" });
+  doc.setFont("times", "normal").setFontSize(12);
+
+  let y = MT + 14;
+  sel.forEach((q, i) => {
+    const meta = "[" + q.marks + " marks" + (q.year ? " / " + q.year : "") + "]";
+    const wrapped = doc.splitTextToSize("Q" + (i + 1) + ".  " + q.text + "   " + meta, textW);
+    if (y + wrapped.length * 6 > H - MT) { doc.addPage(); stampFooter(doc, null); y = MT; }
+    doc.text(wrapped, 23, y);
+    y += wrapped.length * 6 + 5;
+  });
+  stampFooter(doc, null);
+
+  /* ----- ANSWER BOOKLET ----- */
+  sel.forEach((q, i) => {
+    const pages = Math.ceil(q.marks / 6);
+    for (let p = 0; p < pages; p++) drawAnswerPage(doc, q, i, p);
+  });
+
+  doc.save("QCAB.pdf");
+}
+
+function drawAnswerPage(doc, q, qIndex, pageIndex) {
+  const { W, H, LEFT, RIGHT, LINE_TOP, LINE_BOT, CONTENT_L, CONTENT_R } = PG;
+  doc.addPage();
+
+  // the two vertical margin lines (thin, solid black) — the writing area between is blank
+  doc.setDrawColor(0).setLineWidth(0.5);
+  doc.line(LEFT, LINE_TOP, LEFT, LINE_BOT);
+  doc.line(RIGHT, LINE_TOP, RIGHT, LINE_BOT);
+
+  // right-gutter notice — horizontal, top of the gutter, on EVERY page
+  doc.setFont("times", "normal").setFontSize(8.5).setTextColor(0);
+  const notice = doc.splitTextToSize("Candidates must not write on this margin", W - RIGHT - 4);
+  doc.text(notice, RIGHT + 2, LINE_TOP + 3);
+
+  // question header — only on the first page of each question
+  if (pageIndex === 0) {
+    // "Q1." label, bold, sitting in the left gutter aligned to the first question line
+    doc.setFont("times", "bold").setFontSize(12).setTextColor(0);
+    doc.text("Q" + (qIndex + 1) + ".", LEFT - 16, PG.TOP);
+
+    // question text inside the writing column
+    doc.setFont("times", "normal").setFontSize(12);
+    const wrapped = doc.splitTextToSize(q.text, CONTENT_R - CONTENT_L);
+    doc.text(wrapped, CONTENT_L, PG.TOP);
+    let by = PG.TOP + wrapped.length * 5.8 + 5;
+
+    // "(Answer in N words)" + marks, right-aligned under the question (UPSC style)
+    doc.setFont("times", "italic").setFontSize(11);
+    doc.text("(Answer in " + wordLimit(q.marks) + " words)", CONTENT_R - 12, by, { align: "right" });
+    doc.setFont("times", "bolditalic").setFontSize(12);
+    doc.text(String(q.marks), CONTENT_R, by, { align: "right" });
+  }
+
+  stampFooter(doc, "QCAB-" + questionId(q));
+}
+
+/* ---------- boot ---------- */
+render();
+</script>
